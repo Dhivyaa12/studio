@@ -11,8 +11,8 @@ import { useCollection, useFirestore, useUser, useMemoFirebase } from '@/firebas
 import type { Workout } from '@/lib/types';
 import { format } from 'date-fns';
 import { Dumbbell, PlusCircle, Bot, Zap, Loader2 } from 'lucide-react';
-import React from 'react';
-import { useFormState, useFormStatus } from 'react-dom';
+import React, { useActionState } from 'react';
+import { useFormStatus } from 'react-dom';
 import { getPersonalizedWorkoutRecommendations } from '@/ai/flows/personalized-workout-recommendations';
 import { collection } from 'firebase/firestore';
 import { addDocumentNonBlocking } from '@/firebase/non-blocking-updates';
@@ -29,7 +29,7 @@ function SubmitButton() {
 }
 
 function WorkoutRecommendation({ workoutHistoryString }: { workoutHistoryString: string }) {
-  const [state, formAction] = useFormState(getPersonalizedWorkoutRecommendations, null);
+  const [state, formAction] = useActionState(getPersonalizedWorkoutRecommendations, null);
 
   return (
     <Card>

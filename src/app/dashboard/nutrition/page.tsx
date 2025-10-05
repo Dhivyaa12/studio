@@ -13,8 +13,8 @@ import { collection, doc, DocumentReference } from 'firebase/firestore';
 import { addDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { format, isToday } from 'date-fns';
 import { Bot, PlusCircle, Salad, Zap, Loader2 } from 'lucide-react';
-import React, { useState } from 'react';
-import { useFormState, useFormStatus } from 'react-dom';
+import React, { useActionState } from 'react';
+import { useFormStatus } from 'react-dom';
 import { getPersonalizedMealSuggestions } from '@/ai/flows/personalized-meal-suggestions';
 import { Progress } from '@/components/ui/progress';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -30,7 +30,7 @@ function SubmitButton() {
 }
 
 function MealRecommendation({ loggedMealsString, calorieGoal }: { loggedMealsString: string; calorieGoal: number }) {
-  const [state, formAction] = useFormState(getPersonalizedMealSuggestions, null);
+  const [state, formAction] = useActionState(getPersonalizedMealSuggestions, null);
 
   return (
     <Card>
