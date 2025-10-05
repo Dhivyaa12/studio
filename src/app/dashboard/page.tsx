@@ -1,13 +1,14 @@
 'use client';
-import { Award, Dumbbell, Flame, Salad, Target } from "lucide-react";
+import { Award, Dumbbell, Flame, Salad, Target, Bed } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { WorkoutChart } from "@/components/dashboard/workout-chart";
 import { CalorieChart } from "@/components/dashboard/calorie-chart";
+import { SleepChart } from "@/components/dashboard/sleep-chart";
 import { format, isToday } from "date-fns";
 import { Separator } from "@/components/ui/separator";
-import type { Achievement, Meal, Workout, Goal, UserProfile } from "@/lib/types";
+import type { Achievement, Meal, Workout, Goal, UserProfile, Sleep } from "@/lib/types";
 import { useUser, useFirestore, useCollection, useDoc, useMemoFirebase } from "@/firebase";
 import { collection, doc, DocumentReference } from "firebase/firestore";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -40,17 +41,21 @@ export default function DashboardPage() {
   const mealsRef = useMemoFirebase(() => user ? collection(firestore, 'users', user.uid, 'meals') : null, [firestore, user]);
   const goalsRef = useMemoFirebase(() => user ? collection(firestore, 'users', user.uid, 'goals') : null, [firestore, user]);
   const achievementsRef = useMemoFirebase(() => user ? collection(firestore, 'users', user.uid, 'achievements') : null, [firestore, user]);
+  const sleepRef = useMemoFirebase(() => user ? collection(firestore, 'users', user.uid, 'sleep') : null, [firestore, user]);
 
   const { data: userProfile, isLoading: profileLoading } = useDoc<UserProfile>(userProfileRef);
   const { data: workouts, isLoading: workoutsLoading } = useCollection<Workout>(workoutsRef);
   const { data: meals, isLoading: mealsLoading } = useCollection<Meal>(mealsRef);
   const { data: goals, isLoading: goalsLoading } = useCollection<Goal>(goalsRef);
   const { data: achievements, isLoading: achievementsLoading } = useCollection<Achievement>(achievementsRef);
+  const { data: sleep, isLoading: sleepLoading } = useCollection<Sleep>(sleepRef);
 
 
   const todayCalories = meals
     ?.filter(meal => isToday(new Date(meal.date)))
     .reduce((sum, meal) => sum + meal.calories, 0) ?? 0;
+
+  const avgSleep = sleep?.length ? (sleep.reduce((sum, s) => sum + s.duration, 0) / sleep.length).toFixed(1) : 0;
 
   return (
     <>
@@ -58,7 +63,7 @@ export default function DashboardPage() {
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4 mb-6">
         <StatCard title="Workouts This Week" value={workouts?.length ?? 0} icon={Dumbbell} isLoading={workoutsLoading} />
         <StatCard title="Calories Today" value={todayCalories} icon={Salad} isLoading={mealsLoading} />
-        <StatCard title="Active Goals" value={goals?.length ?? 0} icon={Target} isLoading={goalsLoading} />
+        <StatCard title="Avg. Sleep" value={`${avgSleep}h`} icon={Bed} isLoading={sleepLoading} />
         <StatCard title="Achievements" value={achievements?.length ?? 0} icon={Flame} isLoading={achievementsLoading}/>
       </div>
 
@@ -66,6 +71,7 @@ export default function DashboardPage() {
         <div className="lg:col-span-4 space-y-6">
           <WorkoutChart workouts={workouts ?? []} isLoading={workoutsLoading} />
           <CalorieChart meals={meals ?? []} goal={userProfile?.calorieGoal ?? 2000} isLoading={mealsLoading || profileLoading} />
+          <SleepChart sleep={sleep ?? []} isLoading={sleepLoading} />
         </div>
         <div className="lg:col-span-3 space-y-6">
           <Card>

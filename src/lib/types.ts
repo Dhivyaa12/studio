@@ -43,3 +43,10 @@ export type UserProfile = {
   calorieGoal?: number;
   dateOfBirth?: string;
 };
+
+export type Sleep = {
+  id: string;
+  date: string; // ISO string
+  duration: number; // in hours
+  quality: 'Poor' | 'Fair' | 'Good' | 'Excellent';
+};

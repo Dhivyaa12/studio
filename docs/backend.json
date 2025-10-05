@@ -217,6 +217,42 @@
         "description",
         "dateEarned"
       ]
+    },
+    "Sleep": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Sleep",
+      "type": "object",
+      "description": "Represents a sleep session logged by the user.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Sleep entity."
+        },
+        "userProfileId": {
+          "type": "string",
+          "description": "Reference to UserProfile. (Relationship: UserProfile 1:N Sleep)"
+        },
+        "date": {
+          "type": "string",
+          "description": "Date of the sleep session.",
+          "format": "date-time"
+        },
+        "duration": {
+          "type": "number",
+          "description": "Duration of sleep in hours."
+        },
+        "quality": {
+          "type": "string",
+          "description": "Quality of sleep (e.g., Poor, Fair, Good, Excellent)."
+        }
+      },
+      "required": [
+        "id",
+        "userProfileId",
+        "date",
+        "duration",
+        "quality"
+      ]
     }
   },
   "auth": {
@@ -322,8 +358,28 @@
             }
           ]
         }
+      },
+      {
+        "path": "/users/{userId}/sleep/{sleepId}",
+        "definition": {
+          "entityName": "Sleep",
+          "schema": {
+            "$ref": "#/backend/entities/Sleep"
+          },
+          "description": "Stores sleep data for each user. The 'userId' parameter ensures data is scoped to the user.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier of the user, corresponding to their Firebase Auth UID."
+            },
+            {
+              "name": "sleepId",
+              "description": "The unique identifier for the sleep log."
+            }
+          ]
+        }
       }
     ],
-    "reasoning": "The Firestore structure is designed to be secure, scalable, and debuggable, adhering to the principles of Authorization Independence, Clarity of Intent, DBAC (Database-Based Access Control), and QAPs (Rules are not Filters). It leverages Structural Segregation and Access Modeling to achieve these goals.\n\nAuthorization Independence is achieved by using path-based ownership for user data. For example, workouts, meals, goals, and achievements are stored as subcollections under the `/users/{userId}` path. This eliminates the need for `get()` calls in security rules, as access control can be determined solely based on the path and the `request.auth.uid`.\n\nStructural Segregation is applied by storing different types of data with different access requirements in separate collections. User profiles are stored in `/users/{userId}`, while user-owned data (workouts, meals, goals, achievements) are stored in subcollections under the respective user's document. This separation simplifies security rules and enhances maintainability.\n\nAccess Modeling follows consistent patterns: Path-Based ownership is used for private user data. The 1:N relationships between users and their workouts, meals, goals, and achievements are modeled using hierarchical paths (e.g., `/users/{userId}/workouts/{workoutId}`). This structure makes ownership-based security rules straightforward and efficient. Since all documents in each collection and subcollection share the same security requirements, security rules are significantly simplified.\n\nQAPs (Rules are not Filters) is supported by using path-based ownership, which allows for secure `list` operations within a user's own data. Security rules can easily restrict access to only the authenticated user's data without having to filter documents based on their content.\n\nThe design also maintains data clarity and predictability through explicit state modeling (if applicable), predictable schema, and radical consistency in naming conventions. The `userProfileId` field in Workout, Meal, Goal, and Achievement documents consistently links back to the UserProfile document."
+    "reasoning": "The Firestore structure is designed to be secure, scalable, and debuggable, adhering to the principles of Authorization Independence, Clarity of Intent, DBAC (Database-Based Access Control), and QAPs (Rules are not Filters). It leverages Structural Segregation and Access Modeling to achieve these goals.\n\nAuthorization Independence is achieved by using path-based ownership for user data. For example, workouts, meals, goals, and achievements are stored as subcollections under the `/users/{userId}` path. This eliminates the need for `get()` calls in security rules, as access control can be determined solely based on the path and the `request.auth.uid`.\n\nStructural Segregation is applied by storing different types of data with different access requirements in separate collections. User profiles are stored in `/users/{userId}`, while user-owned data (workouts, meals, goals, achievements, sleep) are stored in subcollections under the respective user's document. This separation simplifies security rules and enhances maintainability.\n\nAccess Modeling follows consistent patterns: Path-Based ownership is used for private user data. The 1:N relationships between users and their workouts, meals, goals, achievements, and sleep logs are modeled using hierarchical paths (e.g., `/users/{userId}/workouts/{workoutId}`). This structure makes ownership-based security rules straightforward and efficient. Since all documents in each collection and subcollection share the same security requirements, security rules are significantly simplified.\n\nQAPs (Rules are not Filters) is supported by using path-based ownership, which allows for secure `list` operations within a user's own data. Security rules can easily restrict access to only the authenticated user's data without having to filter documents based on their content.\n\nThe design also maintains data clarity and predictability through explicit state modeling (if applicable), predictable schema, and radical consistency in naming conventions. The `userProfileId` field in Workout, Meal, Goal, Achievement, and Sleep documents consistently links back to the UserProfile document."
   }
 }

@@ -10,6 +10,7 @@ import {
   Target,
   User as UserIcon,
   Search,
+  Bed,
 } from 'lucide-react';
 import {
   SidebarProvider,
@@ -43,6 +44,7 @@ const menuItems = [
   { href: '/dashboard', label: 'Dashboard', icon: LayoutGrid },
   { href: '/dashboard/workouts', label: 'Workouts', icon: Dumbbell },
   { href: '/dashboard/nutrition', label: 'Nutrition', icon: Salad },
+  { href: '/dashboard/sleep', label: 'Sleep', icon: Bed },
   { href: '/dashboard/goals', label: 'Goals', icon: Target },
 ];
 
