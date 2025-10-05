@@ -1,147 +1,152 @@
 /**
- * @fileoverview Firestore Security Rules for the fitness application.
+ * @file Firebase Security Rules for Firestore.
  *
- * Core Philosophy:
- * This ruleset enforces a strict user-ownership model for all data. Each user has exclusive access to their profile and associated data (workouts, meals, goals, achievements).
+ * @description This ruleset enforces a strict user-ownership model for all data stored in Firestore.
+ *   Each user has a dedicated data tree under `/users/{userId}`, and only the authenticated user can
+ *   read or write data within their own tree.
  *
- * Data Structure:
- * All user-specific data is nested under the `/users/{userId}` path.  This includes the user profile document itself, as well as subcollections for workouts, meals, goals, and achievements.
+ * @dataStructure
+ *   - `/users/{userId}`: Stores user profile information, with `userId` matching the Firebase Auth UID.
+ *   - `/users/{userId}/workouts/{workoutId}`: Stores workout data for each user.
+ *   - `/users/{userId}/meals/{mealId}`: Stores meal data for each user.
+ *   - `/users/{userId}/goals/{goalId}`: Stores fitness goals for each user.
+ *   - `/users/{userId}/achievements/{achievementId}`: Stores achievements earned by each user.
+ *   - `/users/{userId}/sleep/{sleepId}`: Stores sleep data for each user.
  *
- * Key Security Decisions:
- * - User listing is disallowed to protect user privacy.
- * - Path-based ownership is used for all data access, eliminating the need for costly `get()` calls in security rules.
- * - All write operations are restricted to the owner of the data.
+ * @keySecurityDecisions
+ *   - Strict user ownership: Only the authenticated user can access data under their own `/users/{userId}` path.
+ *   - No listing of the `/users` collection: Listing all user profiles is disallowed for privacy.
+ *   - Subcollections inherit ownership: Data in subcollections (e.g., workouts, meals) is implicitly owned by the user ID in the path.
+ *   - Self-creation allowed: Users can create their own profile document at `/users/{userId}` if the `userId` matches their `auth.uid`.
  *
- * Denormalization for Authorization:
- * The data structure is designed to make authorization decisions simple and efficient. The `userProfileId` field is present on all documents in the `workouts`, `meals`, `goals`, and `achievements` subcollections, allowing rules to quickly verify ownership.
+ * @denormalizationForAuthorization
+ *   - The `userProfileId` field in Workout, Meal, Goal, Achievement, and Sleep documents is used for data consistency but is not strictly required for authorization, as the path itself guarantees ownership.
+ *
+ * @structuralSegregation
+ *   - User profiles and user-owned data are stored in separate collections and subcollections, respectively. This simplifies security rules and enhances maintainability.
  */
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
     /**
-     * @description Secures the user profiles collection. Only the authenticated user can read/write their own profile.
+     * @description Protects the root `/users` collection. Listing all users is not allowed.
+     * @path /users
+     * @allow (get) Any authenticated user can attempt to get a user profile, but only if the path matches their UID will the get succeed.
+     * @deny (list) Listing all users is not permitted.
+     * @principle Prevents unauthorized enumeration of all user profiles.
+     */
+    match /users {
+      allow get: if false;
+      allow list: if false;
+      allow create: if false;
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    /**
+     * @description Controls access to user profile documents.
      * @path /users/{userId}
-     * @allow (create) User with UID 'user123' can create their profile if request.auth.uid == 'user123'.
-     * @allow (get) User with UID 'user123' can read their profile.
-     * @allow (update) User with UID 'user123' can update their profile.
-     * @allow (delete) User with UID 'user123' can delete their profile.
-     * @deny (create) User with UID 'user456' cannot create a profile with ID 'user123'.
-     * @deny (get) User with UID 'user456' cannot read the profile of user 'user123'.
-     * @deny (update) User with UID 'user456' cannot update the profile of user 'user123'.
-     * @deny (delete) User with UID 'user456' cannot delete the profile of user 'user123'.
-     * @principle Enforces document ownership for all operations on user profiles.
+     * @allow (create) An authenticated user can create their own profile if the `userId` matches their `auth.uid`.
+     * @allow (get, update, delete) Only the authenticated user (owner) can read, update, or delete their own profile.
+     * @deny (create) An unauthenticated user cannot create a profile.
+     * @deny (update, delete) A different authenticated user cannot modify another user's profile.
+     * @principle Enforces document ownership and prevents unauthorized profile modification.
      */
     match /users/{userId} {
-      function isOwner(userId) {
-        return request.auth != null && request.auth.uid == userId;
-      }
-
-      allow get: if isOwner(userId);
+      allow get: if isSignedIn() && isOwner(userId);
       allow list: if false;
-      allow create: if isOwner(userId);
-      allow update: if isOwner(userId);
-      allow delete: if isOwner(userId);
+      allow create: if isSignedIn() && isOwner(userId);
+      allow update: if isSignedIn() && isExistingOwner(userId);
+      allow delete: if isSignedIn() && isExistingOwner(userId);
     }
 
     /**
-     * @description Secures the workouts subcollection for each user. Only the authenticated user can read/write their own workouts.
+     * @description Controls access to workout documents for a specific user.
      * @path /users/{userId}/workouts/{workoutId}
-     * @allow (create) User with UID 'user123' can create a workout in their subcollection if request.auth.uid == 'user123'.
-     * @allow (get) User with UID 'user123' can read their workout.
-     * @allow (update) User with UID 'user123' can update their workout.
-     * @allow (delete) User with UID 'user123' can delete their workout.
-     * @deny (create) User with UID 'user456' cannot create a workout for user 'user123'.
-     * @deny (get) User with UID 'user456' cannot read a workout belonging to user 'user123'.
-     * @deny (update) User with UID 'user456' cannot update a workout belonging to user 'user123'.
-     * @deny (delete) User with UID 'user456' cannot delete a workout belonging to user 'user123'.
-     * @principle Enforces document ownership for all operations on workouts.
+     * @allow (create, get, list, update, delete) Only the authenticated user (owner) can create, read, list, update, or delete their own workout logs.
+     * @deny (create, get, list, update, delete) A different authenticated user cannot access another user's workout logs.
+     * @principle Enforces document ownership for workout data.
      */
     match /users/{userId}/workouts/{workoutId} {
-      function isOwner(userId) {
-        return request.auth != null && request.auth.uid == userId;
-      }
-
-      allow get: if isOwner(userId);
-      allow list: if isOwner(userId);
-      allow create: if isOwner(userId);
-      allow update: if isOwner(userId) && resource != null;
-      allow delete: if isOwner(userId) && resource != null;
+      allow get: if isSignedIn() && isOwner(userId);
+      allow list: if isSignedIn() && isOwner(userId);
+      allow create: if isSignedIn() && isOwner(userId);
+      allow update: if isSignedIn() && isExistingOwner(userId);
+      allow delete: if isSignedIn() && isExistingOwner(userId);
     }
 
     /**
-     * @description Secures the meals subcollection for each user. Only the authenticated user can read/write their own meals.
+     * @description Controls access to meal documents for a specific user.
      * @path /users/{userId}/meals/{mealId}
-     * @allow (create) User with UID 'user123' can create a meal in their subcollection if request.auth.uid == 'user123'.
-     * @allow (get) User with UID 'user123' can read their meal.
-     * @allow (update) User with UID 'user123' can update their meal.
-     * @allow (delete) User with UID 'user123' can delete their meal.
-     * @deny (create) User with UID 'user456' cannot create a meal for user 'user123'.
-     * @deny (get) User with UID 'user456' cannot read a meal belonging to user 'user123'.
-     * @deny (update) User with UID 'user456' cannot update a meal belonging to user 'user123'.
-     * @deny (delete) User with UID 'user456' cannot delete a meal belonging to user 'user123'.
-     * @principle Enforces document ownership for all operations on meals.
+     * @allow (create, get, list, update, delete) Only the authenticated user (owner) can create, read, list, update, or delete their own meal logs.
+     * @deny (create, get, list, update, delete) A different authenticated user cannot access another user's meal logs.
+     * @principle Enforces document ownership for meal data.
      */
     match /users/{userId}/meals/{mealId} {
-      function isOwner(userId) {
-        return request.auth != null && request.auth.uid == userId;
-      }
-
-      allow get: if isOwner(userId);
-      allow list: if isOwner(userId);
-      allow create: if isOwner(userId);
-      allow update: if isOwner(userId) && resource != null;
-      allow delete: if isOwner(userId) && resource != null;
+      allow get: if isSignedIn() && isOwner(userId);
+      allow list: if isSignedIn() && isOwner(userId);
+      allow create: if isSignedIn() && isOwner(userId);
+      allow update: if isSignedIn() && isExistingOwner(userId);
+      allow delete: if isSignedIn() && isExistingOwner(userId);
     }
 
     /**
-     * @description Secures the goals subcollection for each user. Only the authenticated user can read/write their own goals.
+     * @description Controls access to goal documents for a specific user.
      * @path /users/{userId}/goals/{goalId}
-     * @allow (create) User with UID 'user123' can create a goal in their subcollection if request.auth.uid == 'user123'.
-     * @allow (get) User with UID 'user123' can read their goal.
-     * @allow (update) User with UID 'user123' can update their goal.
-     * @allow (delete) User with UID 'user123' can delete their goal.
-     * @deny (create) User with UID 'user456' cannot create a goal for user 'user123'.
-     * @deny (get) User with UID 'user456' cannot read a goal belonging to user 'user123'.
-     * @deny (update) User with UID 'user456' cannot update a goal belonging to user 'user123'.
-     * @deny (delete) User with UID 'user456' cannot delete a goal belonging to user 'user123'.
-     * @principle Enforces document ownership for all operations on goals.
+     * @allow (create, get, list, update, delete) Only the authenticated user (owner) can create, read, list, update, or delete their own fitness goals.
+     * @deny (create, get, list, update, delete) A different authenticated user cannot access another user's goals.
+     * @principle Enforces document ownership for goal data.
      */
     match /users/{userId}/goals/{goalId} {
-      function isOwner(userId) {
-        return request.auth != null && request.auth.uid == userId;
-      }
-
-      allow get: if isOwner(userId);
-      allow list: if isOwner(userId);
-      allow create: if isOwner(userId);
-      allow update: if isOwner(userId) && resource != null;
-      allow delete: if isOwner(userId) && resource != null;
+      allow get: if isSignedIn() && isOwner(userId);
+      allow list: if isSignedIn() && isOwner(userId);
+      allow create: if isSignedIn() && isOwner(userId);
+      allow update: if isSignedIn() && isExistingOwner(userId);
+      allow delete: if isSignedIn() && isExistingOwner(userId);
     }
 
     /**
-     * @description Secures the achievements subcollection for each user. Only the authenticated user can read/write their own achievements.
+     * @description Controls access to achievement documents for a specific user.
      * @path /users/{userId}/achievements/{achievementId}
-     * @allow (create) User with UID 'user123' can create an achievement in their subcollection if request.auth.uid == 'user123'.
-     * @allow (get) User with UID 'user123' can read their achievement.
-     * @allow (update) User with UID 'user123' can update their achievement.
-     * @allow (delete) User with UID 'user123' can delete their achievement.
-     * @deny (create) User with UID 'user456' cannot create an achievement for user 'user123'.
-     * @deny (get) User with UID 'user456' cannot read an achievement belonging to user 'user123'.
-     * @deny (update) User with UID 'user456' cannot update an achievement belonging to user 'user123'.
-     * @deny (delete) User with UID 'user456' cannot delete an achievement belonging to user 'user123'.
-     * @principle Enforces document ownership for all operations on achievements.
+     * @allow (create, get, list, update, delete) Only the authenticated user (owner) can create, read, list, update, or delete their own achievements.
+     * @deny (create, get, list, update, delete) A different authenticated user cannot access another user's achievements.
+     * @principle Enforces document ownership for achievement data.
      */
     match /users/{userId}/achievements/{achievementId} {
-      function isOwner(userId) {
-        return request.auth != null && request.auth.uid == userId;
-      }
+      allow get: if isSignedIn() && isOwner(userId);
+      allow list: if isSignedIn() && isOwner(userId);
+      allow create: if isSignedIn() && isOwner(userId);
+      allow update: if isSignedIn() && isExistingOwner(userId);
+      allow delete: if isSignedIn() && isExistingOwner(userId);
+    }
 
-      allow get: if isOwner(userId);
-      allow list: if isOwner(userId);
-      allow create: if isOwner(userId);
-      allow update: if isOwner(userId) && resource != null;
-      allow delete: if isOwner(userId) && resource != null;
+    /**
+     * @description Controls access to sleep documents for a specific user.
+     * @path /users/{userId}/sleep/{sleepId}
+     * @allow (create, get, list, update, delete) Only the authenticated user (owner) can create, read, list, update, or delete their own sleep logs.
+     * @deny (create, get, list, update, delete) A different authenticated user cannot access another user's sleep logs.
+     * @principle Enforces document ownership for sleep data.
+     */
+    match /users/{userId}/sleep/{sleepId} {
+      allow get: if isSignedIn() && isOwner(userId);
+      allow list: if isSignedIn() && isOwner(userId);
+      allow create: if isSignedIn() && isOwner(userId);
+      allow update: if isSignedIn() && isExistingOwner(userId);
+      allow delete: if isSignedIn() && isExistingOwner(userId);
+    }
+
+    // --- Helper functions ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return request.auth.uid == userId;
+    }
+
+    function isExistingOwner(userId) {
+        return isOwner(userId) && resource != null;
     }
   }
 }
