@@ -1,0 +1,138 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    /**
+     * @description Protects user profile data.  Only the user can read or write their own profile.
+     * @path /users/{userId}
+     * @allow (get, create, update, delete) User with UID 'user123' can read, create, update, or delete their own profile at /users/user123.
+     * @deny (get, create, update, delete) User with UID 'user456' cannot access /users/user123.
+     * @principle Enforces document ownership for all operations.
+     */
+    match /users/{userId} {
+      function isSignedIn() {
+        return request.auth != null;
+      }
+
+      function isOwner(userId) {
+        return request.auth.uid == userId;
+      }
+
+      function isExistingOwner(userId) {
+          return isOwner(userId) && resource != null;
+      }
+
+      allow get: if isSignedIn() && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isSignedIn() && isOwner(userId);
+      allow update: if isSignedIn() && isExistingOwner(userId);
+      allow delete: if isSignedIn() && isExistingOwner(userId);
+    }
+
+    /**
+     * @description Protects user workout data.  Only the user can read or write their own workouts.
+     * @path /users/{userId}/workouts/{workoutId}
+     * @allow (get, create, update, delete) User with UID 'user123' can read, create, update, or delete their own workout at /users/user123/workouts/workout456.
+     * @deny (get, create, update, delete) User with UID 'user456' cannot access /users/user123/workouts/workout456.
+     * @principle Enforces document ownership for all operations.
+     */
+    match /users/{userId}/workouts/{workoutId} {
+       function isSignedIn() {
+        return request.auth != null;
+      }
+
+      function isOwner(userId) {
+        return request.auth.uid == userId;
+      }
+
+      function isExistingOwner(userId) {
+          return isOwner(userId) && resource != null;
+      }
+      allow get: if isSignedIn() && isOwner(userId);
+      allow list: if false;
+      allow create: if isSignedIn() && isOwner(userId);
+      allow update: if isSignedIn() && isExistingOwner(userId);
+      allow delete: if isSignedIn() && isExistingOwner(userId);
+    }
+
+    /**
+     * @description Protects user meal data.  Only the user can read or write their own meals.
+     * @path /users/{userId}/meals/{mealId}
+     * @allow (get, create, update, delete) User with UID 'user123' can read, create, update, or delete their own meal at /users/user123/meals/meal456.
+     * @deny (get, create, update, delete) User with UID 'user456' cannot access /users/user123/meals/meal456.
+     * @principle Enforces document ownership for all operations.
+     */
+    match /users/{userId}/meals/{mealId} {
+       function isSignedIn() {
+        return request.auth != null;
+      }
+
+      function isOwner(userId) {
+        return request.auth.uid == userId;
+      }
+       function isExistingOwner(userId) {
+          return isOwner(userId) && resource != null;
+      }
+
+      allow get: if isSignedIn() && isOwner(userId);
+      allow list: if false;
+      allow create: if isSignedIn() && isOwner(userId);
+      allow update: if isSignedIn() && isExistingOwner(userId);
+      allow delete: if isSignedIn() && isExistingOwner(userId);
+    }
+
+    /**
+     * @description Protects user goal data.  Only the user can read or write their own goals.
+     * @path /users/{userId}/goals/{goalId}
+     * @allow (get, create, update, delete) User with UID 'user123' can read, create, update, or delete their own goal at /users/user123/goals/goal456.
+     * @deny (get, create, update, delete) User with UID 'user456' cannot access /users/user123/goals/goal456.
+     * @principle Enforces document ownership for all operations.
+     */
+    match /users/{userId}/goals/{goalId} {
+       function isSignedIn() {
+        return request.auth != null;
+      }
+
+      function isOwner(userId) {
+        return request.auth.uid == userId;
+      }
+
+       function isExistingOwner(userId) {
+          return isOwner(userId) && resource != null;
+      }
+      allow get: if isSignedIn() && isOwner(userId);
+      allow list: if false;
+      allow create: if isSignedIn() && isOwner(userId);
+      allow update: if isSignedIn() && isExistingOwner(userId);
+      allow delete: if isSignedIn() && isExistingOwner(userId);
+    }
+
+    /**
+     * @description Protects user achievement data.  Only the user can read or write their own achievements.
+     * @path /users/{userId}/achievements/{achievementId}
+     * @allow (get, create, update, delete) User with UID 'user123' can read, create, update, or delete their own achievement at /users/user123/achievements/achievement456.
+     * @deny (get, create, update, delete) User with UID 'user456' cannot access /users/user123/achievements/achievement456.
+     * @principle Enforces document ownership for all operations.
+     */
+    match /users/{userId}/achievements/{achievementId} {
+       function isSignedIn() {
+        return request.auth != null;
+      }
+
+      function isOwner(userId) {
+        return request.auth.uid == userId;
+      }
+
+       function isExistingOwner(userId) {
+          return isOwner(userId) && resource != null;
+      }
+
+      allow get: if isSignedIn() && isOwner(userId);
+      allow list: if false;
+      allow create: if isSignedIn() && isOwner(userId);
+      allow update: if isSignedIn() && isExistingOwner(userId);
+      allow delete: if isSignedIn() && isExistingOwner(userId);
+    }
+  }
+}
