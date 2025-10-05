@@ -15,7 +15,7 @@ import { format, isToday } from 'date-fns';
 import { Bot, PlusCircle, Salad, Zap, Loader2 } from 'lucide-react';
 import React, { useActionState } from 'react';
 import { useFormStatus } from 'react-dom';
-import { getPersonalizedMealSuggestions } from '@/ai/flows/personalized-meal-suggestions';
+import { getPersonalizedMealSuggestions, PersonalizedMealSuggestionsInput } from '@/ai/flows/personalized-meal-suggestions';
 import { Progress } from '@/components/ui/progress';
 import { Skeleton } from '@/components/ui/skeleton';
 
@@ -30,7 +30,20 @@ function SubmitButton() {
 }
 
 function MealRecommendation({ loggedMealsString, calorieGoal }: { loggedMealsString: string; calorieGoal: number }) {
-  const [state, formAction] = useActionState(getPersonalizedMealSuggestions, null);
+  const mealSuggestionsAction = async (
+    prevState: any,
+    formData: FormData
+  ): Promise<any> => {
+    const input: PersonalizedMealSuggestionsInput = {
+      dietaryPreferences: formData.get('dietaryPreferences') as string,
+      calorieGoals: Number(formData.get('calorieGoals')),
+      loggedMeals: formData.get('loggedMeals') as string,
+    };
+    return getPersonalizedMealSuggestions(input);
+  };
+
+  const [state, formAction] = useActionState(mealSuggestionsAction, null);
+
 
   return (
     <Card>
