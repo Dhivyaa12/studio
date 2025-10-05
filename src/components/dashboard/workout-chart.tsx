@@ -4,6 +4,7 @@ import { Bar, BarChart, ResponsiveContainer, XAxis, YAxis, Tooltip } from "recha
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { format, subDays } from "date-fns"
 import type { Workout } from "@/lib/types"
+import { Skeleton } from "@/components/ui/skeleton";
 
 const CustomTooltip = ({ active, payload, label }: any) => {
   if (active && payload && payload.length) {
@@ -26,7 +27,7 @@ const CustomTooltip = ({ active, payload, label }: any) => {
 };
 
 
-export function WorkoutChart({ workouts }: { workouts: Workout[] }) {
+export function WorkoutChart({ workouts, isLoading }: { workouts: Workout[], isLoading?: boolean }) {
   const data = Array.from({ length: 7 }).map((_, i) => {
     const date = subDays(new Date(), 6 - i);
     const dayWorkouts = workouts.filter(w => format(new Date(w.date), 'yyyy-MM-dd') === format(date, 'yyyy-MM-dd'));
@@ -44,26 +45,28 @@ export function WorkoutChart({ workouts }: { workouts: Workout[] }) {
         <CardDescription>Total workout time over the last 7 days.</CardDescription>
       </CardHeader>
       <CardContent className="pl-2">
-        <ResponsiveContainer width="100%" height={250}>
-          <BarChart data={data}>
-            <XAxis
-              dataKey="date"
-              stroke="hsl(var(--muted-foreground))"
-              fontSize={12}
-              tickLine={false}
-              axisLine={false}
-            />
-            <YAxis
-              stroke="hsl(var(--muted-foreground))"
-              fontSize={12}
-              tickLine={false}
-              axisLine={false}
-              tickFormatter={(value) => `${value}m`}
-            />
-            <Tooltip content={<CustomTooltip />} cursor={{ fill: 'hsl(var(--accent) / 0.2)' }} />
-            <Bar dataKey="duration" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} />
-          </BarChart>
-        </ResponsiveContainer>
+        {isLoading ? <div className="w-full h-[250px] flex items-center justify-center"><Skeleton className="w-[95%] h-[230px]" /></div> : (
+          <ResponsiveContainer width="100%" height={250}>
+            <BarChart data={data}>
+              <XAxis
+                dataKey="date"
+                stroke="hsl(var(--muted-foreground))"
+                fontSize={12}
+                tickLine={false}
+                axisLine={false}
+              />
+              <YAxis
+                stroke="hsl(var(--muted-foreground))"
+                fontSize={12}
+                tickLine={false}
+                axisLine={false}
+                tickFormatter={(value) => `${value}m`}
+              />
+              <Tooltip content={<CustomTooltip />} cursor={{ fill: 'hsl(var(--accent) / 0.2)' }} />
+              <Bar dataKey="duration" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} />
+            </BarChart>
+          </ResponsiveContainer>
+        )}
       </CardContent>
     </Card>
   )

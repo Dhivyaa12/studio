@@ -4,6 +4,7 @@ import { Line, LineChart, ResponsiveContainer, XAxis, YAxis, Tooltip, ReferenceL
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { format, subDays } from "date-fns"
 import type { Meal } from "@/lib/types"
+import { Skeleton } from "../ui/skeleton"
 
 const CustomTooltip = ({ active, payload, label }: any) => {
   if (active && payload && payload.length) {
@@ -26,7 +27,7 @@ const CustomTooltip = ({ active, payload, label }: any) => {
 };
 
 
-export function CalorieChart({ meals, goal }: { meals: Meal[], goal: number }) {
+export function CalorieChart({ meals, goal, isLoading }: { meals: Meal[], goal: number, isLoading?: boolean }) {
   const data = Array.from({ length: 7 }).map((_, i) => {
     const date = subDays(new Date(), 6 - i);
     const dayMeals = meals.filter(m => format(new Date(m.date), 'yyyy-MM-dd') === format(date, 'yyyy-MM-dd'));
@@ -44,6 +45,7 @@ export function CalorieChart({ meals, goal }: { meals: Meal[], goal: number }) {
         <CardDescription>Your calorie consumption over the last 7 days.</CardDescription>
       </CardHeader>
       <CardContent className="pl-2">
+        {isLoading ? <div className="w-full h-[250px] flex items-center justify-center"><Skeleton className="w-[95%] h-[230px]" /></div> : (
         <ResponsiveContainer width="100%" height={250}>
           <LineChart data={data}>
             <XAxis
@@ -65,6 +67,7 @@ export function CalorieChart({ meals, goal }: { meals: Meal[], goal: number }) {
             <Line type="monotone" dataKey="calories" stroke="hsl(var(--primary))" strokeWidth={2} dot={{ r: 4, fill: "hsl(var(--primary))" }} />
           </LineChart>
         </ResponsiveContainer>
+        )}
       </CardContent>
     </Card>
   )

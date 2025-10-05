@@ -7,13 +7,16 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { sampleWorkouts } from '@/lib/data';
+import { useCollection, useFirestore, useUser, useMemoFirebase } from '@/firebase';
 import type { Workout } from '@/lib/types';
 import { format } from 'date-fns';
 import { Dumbbell, PlusCircle, Bot, Zap, Loader2 } from 'lucide-react';
-import React, { useState } from 'react';
+import React from 'react';
 import { useFormState, useFormStatus } from 'react-dom';
 import { getPersonalizedWorkoutRecommendations } from '@/ai/flows/personalized-workout-recommendations';
+import { collection } from 'firebase/firestore';
+import { addDocumentNonBlocking } from '@/firebase/non-blocking-updates';
+import { Skeleton } from '@/components/ui/skeleton';
 
 function SubmitButton() {
   const { pending } = useFormStatus();
@@ -25,13 +28,8 @@ function SubmitButton() {
   );
 }
 
-function WorkoutRecommendation() {
+function WorkoutRecommendation({ workoutHistoryString }: { workoutHistoryString: string }) {
   const [state, formAction] = useFormState(getPersonalizedWorkoutRecommendations, null);
-
-  const workoutHistoryString = sampleWorkouts
-    .slice(0, 5)
-    .map(w => `${w.type} (${w.duration} mins, ${w.intensity} intensity)`)
-    .join(', ');
 
   return (
     <Card>
@@ -66,22 +64,36 @@ function WorkoutRecommendation() {
 }
 
 export default function WorkoutsPage() {
-  const [workouts, setWorkouts] = useState<Workout[]>(sampleWorkouts);
+  const { user } = useUser();
+  const firestore = useFirestore();
+
+  const workoutsQuery = useMemoFirebase(() => {
+    if (!user) return null;
+    return collection(firestore, `users/${user.uid}/workouts`);
+  }, [firestore, user]);
+  
+  const { data: workouts, isLoading } = useCollection<Workout>(workoutsQuery);
 
   const handleAddWorkout = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (!workoutsQuery) return;
+    
     const formData = new FormData(e.currentTarget);
-    const newWorkout: Workout = {
-      id: `w${workouts.length + 1}`,
-      type: formData.get('type') as string,
+    const newWorkout: Omit<Workout, 'id'> = {
+      name: formData.get('type') as string,
       duration: Number(formData.get('duration')),
       intensity: formData.get('intensity') as 'Low' | 'Medium' | 'High',
       date: new Date().toISOString(),
       notes: formData.get('notes') as string,
     };
-    setWorkouts([newWorkout, ...workouts]);
+    addDocumentNonBlocking(workoutsQuery, newWorkout);
     e.currentTarget.reset();
   };
+
+  const workoutHistoryString = workouts
+    ?.slice(0, 5)
+    .map(w => `${w.name} (${w.duration} mins, ${w.intensity} intensity)`)
+    .join(', ') || '';
 
   return (
     <>
@@ -128,7 +140,7 @@ export default function WorkoutsPage() {
               </CardContent>
             </form>
           </Card>
-          <WorkoutRecommendation />
+          <WorkoutRecommendation workoutHistoryString={workoutHistoryString} />
         </div>
         <div className="md:col-span-7 lg:col-span-8">
           <Card>
@@ -146,9 +158,17 @@ export default function WorkoutsPage() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {workouts.map((workout) => (
+                  {isLoading && Array.from({length: 5}).map((_, i) => (
+                    <TableRow key={i}>
+                      <TableCell><Skeleton className="h-5 w-24" /></TableCell>
+                      <TableCell><Skeleton className="h-5 w-16" /></TableCell>
+                      <TableCell><Skeleton className="h-5 w-20" /></TableCell>
+                      <TableCell><Skeleton className="h-5 w-24" /></TableCell>
+                    </TableRow>
+                  ))}
+                  {workouts?.map((workout) => (
                     <TableRow key={workout.id}>
-                      <TableCell className="font-medium flex items-center gap-2"><Dumbbell className="h-4 w-4 text-muted-foreground"/>{workout.type}</TableCell>
+                      <TableCell className="font-medium flex items-center gap-2"><Dumbbell className="h-4 w-4 text-muted-foreground"/>{workout.name}</TableCell>
                       <TableCell>{workout.duration} min</TableCell>
                       <TableCell>{workout.intensity}</TableCell>
                       <TableCell>{format(new Date(workout.date), 'MMM d, yyyy')}</TableCell>

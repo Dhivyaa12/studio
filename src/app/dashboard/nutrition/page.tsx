@@ -7,14 +7,17 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { sampleMeals, sampleUser } from '@/lib/data';
-import type { Meal } from '@/lib/types';
+import { useCollection, useFirestore, useUser, useMemoFirebase, useDoc } from '@/firebase';
+import type { Meal, UserProfile } from '@/lib/types';
+import { collection, doc, DocumentReference } from 'firebase/firestore';
+import { addDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { format, isToday } from 'date-fns';
 import { Bot, PlusCircle, Salad, Zap, Loader2 } from 'lucide-react';
 import React, { useState } from 'react';
 import { useFormState, useFormStatus } from 'react-dom';
 import { getPersonalizedMealSuggestions } from '@/ai/flows/personalized-meal-suggestions';
 import { Progress } from '@/components/ui/progress';
+import { Skeleton } from '@/components/ui/skeleton';
 
 function SubmitButton() {
   const { pending } = useFormStatus();
@@ -26,10 +29,8 @@ function SubmitButton() {
   );
 }
 
-function MealRecommendation() {
+function MealRecommendation({ loggedMealsString, calorieGoal }: { loggedMealsString: string; calorieGoal: number }) {
   const [state, formAction] = useFormState(getPersonalizedMealSuggestions, null);
-  
-  const loggedMealsString = sampleMeals.map(m => `${m.name} (${m.calories} kcal)`).join(', ');
 
   return (
     <Card>
@@ -46,7 +47,7 @@ function MealRecommendation() {
             <Label htmlFor="dietaryPreferences">Dietary Preferences</Label>
             <Input id="dietaryPreferences" name="dietaryPreferences" defaultValue="None" />
           </div>
-          <input type="hidden" name="calorieGoals" value={sampleUser.calorieGoal} />
+          <input type="hidden" name="calorieGoals" value={calorieGoal} />
           <input type="hidden" name="loggedMeals" value={loggedMealsString} />
           <SubmitButton />
         </CardContent>
@@ -64,26 +65,45 @@ function MealRecommendation() {
 }
 
 export default function NutritionPage() {
-  const [meals, setMeals] = useState<Meal[]>(sampleMeals);
+  const { user } = useUser();
+  const firestore = useFirestore();
+
+  const mealsQuery = useMemoFirebase(() => {
+    if (!user) return null;
+    return collection(firestore, `users/${user.uid}/meals`);
+  }, [firestore, user]);
   
+  const userProfileRef = useMemoFirebase(() => {
+      if(!user) return null;
+      return doc(firestore, 'users', user.uid) as DocumentReference<UserProfile>;
+  }, [firestore, user]);
+
+  const { data: meals, isLoading: mealsLoading } = useCollection<Meal>(mealsQuery);
+  const { data: userProfile, isLoading: profileLoading } = useDoc<UserProfile>(userProfileRef);
+
   const todayCalories = meals
-    .filter(meal => isToday(new Date(meal.date)))
-    .reduce((sum, meal) => sum + meal.calories, 0);
-  const calorieProgress = Math.min((todayCalories / sampleUser.calorieGoal) * 100, 100);
+    ?.filter(meal => isToday(new Date(meal.date)))
+    .reduce((sum, meal) => sum + meal.calories, 0) || 0;
+  
+  const calorieGoal = userProfile?.calorieGoal ?? 2000;
+  const calorieProgress = Math.min((todayCalories / calorieGoal) * 100, 100);
 
   const handleAddMeal = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (!mealsQuery) return;
+
     const formData = new FormData(e.currentTarget);
-    const newMeal: Meal = {
-      id: `m${meals.length + 1}`,
+    const newMeal = {
       name: formData.get('name') as string,
       calories: Number(formData.get('calories')),
       type: formData.get('type') as 'Breakfast' | 'Lunch' | 'Dinner' | 'Snack',
       date: new Date().toISOString(),
     };
-    setMeals([newMeal, ...meals]);
+    addDocumentNonBlocking(mealsQuery, newMeal);
     e.currentTarget.reset();
   };
+
+  const loggedMealsString = meals?.map(m => `${m.name} (${m.calories} kcal)`).join(', ') || '';
   
   return (
     <>
@@ -91,7 +111,7 @@ export default function NutritionPage() {
        <Card className="mb-8">
         <CardHeader>
           <CardTitle>Today's Calorie Goal</CardTitle>
-          <CardDescription>You've consumed {todayCalories} of your {sampleUser.calorieGoal} kcal goal.</CardDescription>
+          {profileLoading ? <Skeleton className='h-5 w-64 mt-1' /> : <CardDescription>You've consumed {todayCalories} of your {calorieGoal} kcal goal.</CardDescription>}
         </CardHeader>
         <CardContent>
           <Progress value={calorieProgress} />
@@ -136,7 +156,7 @@ export default function NutritionPage() {
               </CardContent>
             </form>
           </Card>
-          <MealRecommendation />
+          <MealRecommendation loggedMealsString={loggedMealsString} calorieGoal={calorieGoal}/>
         </div>
         <div className="md:col-span-7 lg:col-span-8">
           <Card>
@@ -154,7 +174,17 @@ export default function NutritionPage() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {meals.map((meal) => (
+                  {mealsLoading && (
+                    Array.from({length: 5}).map((_, i) => (
+                      <TableRow key={i}>
+                        <TableCell><Skeleton className="h-5 w-24" /></TableCell>
+                        <TableCell><Skeleton className="h-5 w-16" /></TableCell>
+                        <TableCell><Skeleton className="h-5 w-20" /></TableCell>
+                        <TableCell><Skeleton className="h-5 w-12" /></TableCell>
+                      </TableRow>
+                    ))
+                  )}
+                  {meals?.map((meal) => (
                     <TableRow key={meal.id}>
                       <TableCell className="font-medium flex items-center gap-2"><Salad className="h-4 w-4 text-muted-foreground"/>{meal.name}</TableCell>
                       <TableCell>{meal.calories} kcal</TableCell>

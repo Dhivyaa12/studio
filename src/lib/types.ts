@@ -1,6 +1,6 @@
 export type Workout = {
   id: string;
-  type: string;
+  name: string;
   duration: number; // in minutes
   intensity: 'Low' | 'Medium' | 'High';
   date: string; // ISO string
@@ -17,27 +17,29 @@ export type Meal = {
 
 export type Goal = {
   id: string;
-  title: string;
-  target: number;
-  current: number;
-  unit: string; // e.g., 'kg', 'workouts', 'calories'
-  deadline: string; // ISO string
+  name: string;
+  description: string;
+  targetValue: number;
+  currentValue: number;
+  startDate: string; // ISO string
+  endDate: string; // ISO string
 };
 
 export type Achievement = {
-  id: string;
-  title: string;
+  id:string;
+  name: string;
   description: string;
-  icon: string; // Lucide icon name
-  date: string; // ISO string
+  dateEarned: string; // ISO string
 };
 
-export type User = {
+export type UserProfile = {
   id: string;
-  name: string;
+  firstName: string;
+  lastName: string;
   email: string;
-  profilePictureUrl: string;
-  height: number; // in cm
-  weight: number; // in kg
-  calorieGoal: number;
+  profilePictureUrl?: string;
+  height?: number; // in cm
+  weight?: number; // in kg
+  calorieGoal?: number;
+  dateOfBirth?: string;
 };
